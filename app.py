@@ -225,4 +225,7 @@ def generate_cure_effectiveness_data(symptoms):
     return effectiveness_data
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # Get port from environment variable (for Render deployment) or use default
+    port = int(os.environ.get('PORT', 5000))
+    # Bind to 0.0.0.0 for Render deployment
+    app.run(host='0.0.0.0', port=port, debug=True)
