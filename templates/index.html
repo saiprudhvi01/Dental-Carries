@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦷 Dynamic Dental Caries Detection System</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Vis.js for causal graphs -->
+    <script src="https://unpkg.com/vis-network@9.1.2/dist/vis-network.min.js"></script>
+    <link href="https://unpkg.com/vis-network@9.1.2/dist/dist/vis-network.min.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary-blue: #0d6efd;
+            --success-green: #198754;
+            --warning-yellow: #ffc107;
+            --danger-red: #dc3545;
+            --info-cyan: #0dcaf0;
+            --severity-low: #28a745;
+            --severity-medium: #ffc107;
+            --severity-high: #dc3545;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .main-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            margin: 20px;
+            overflow: hidden;
+        }
+
+        .header-section {
+            background: linear-gradient(135deg, var(--primary-blue), #6610f2);
+            color: white;
+            padding: 30px 20px;
+            text-align: center;
+        }
+
+        .severity-gauge {
+            position: relative;
+            width: 200px;
+            height: 100px;
+            margin: 20px auto;
+            background: conic-gradient(from 180deg,
+                var(--severity-low) 0deg 60deg,
+                var(--severity-medium) 60deg 120deg,
+                var(--severity-high) 120deg 180deg);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .severity-gauge::before {
+            content: '';
+            width: 160px;
+            height: 80px;
+            background: white;
+            border-radius: 50%;
+            position: absolute;
+        }
+
+        .severity-value {
+            position: relative;
+            z-index: 2;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-blue);
+        }
+
+        .symptom-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .symptom-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .slider-custom {
+            height: 8px;
+            border-radius: 5px;
+            background: #e9ecef;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .slider-custom:hover {
+            opacity: 1;
+        }
+
+        .slider-custom::-webkit-slider-thumb {
+            appearance: none;
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            background: var(--primary-blue);
+            cursor: pointer;
+        }
+
+        .slider-custom::-moz-range-thumb {
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            background: var(--primary-blue);
+            cursor: pointer;
+            border: none;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 20px 0;
+        }
+
+        .causal-network {
+            height: 400px;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            background: white;
+        }
+
+        .explanation-box {
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .recommendation-card {
+            background: linear-gradient(135deg, var(--success-green), #20c997);
+            color: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        .nav-tabs .nav-link {
+            border: none;
+            color: #6c757d;
+            font-weight: 600;
+            padding: 15px 25px;
+        }
+
+        .nav-tabs .nav-link.active {
+            background: var(--primary-blue);
+            color: white;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .tab-content {
+            padding: 30px;
+        }
+
+        .btn-analyze {
+            background: linear-gradient(135deg, var(--primary-blue), #6610f2);
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 25px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-analyze:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(13, 110, 253, 0.3);
+        }
+
+        .loading-spinner {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .mobile-optimized {
+            padding: 15px;
+        }
+
+        .upload-area {
+            border: 2px dashed #dee2e6;
+            border-radius: 10px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+
+        .upload-area:hover {
+            border-color: var(--primary-blue);
+            background: #e3f2fd;
+        }
+
+        .upload-area.dragover {
+            border-color: var(--primary-blue);
+            background: #e3f2fd;
+        }
+
+        .upload-content {
+            pointer-events: none;
+        }
+
+        .image-preview {
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            margin-bottom: 15px;
+        }
+
+        .daily-tips .tip-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 8px;
+        }
+
+        .daily-tips .tip-item i {
+            margin-right: 10px;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="main-container">
+            <!-- Header Section -->
+            <div class="header-section">
+                <h1><i class="bi bi-activity"></i> Dynamic Dental Caries Detection System</h1>
+                <p class="mb-0">AI-powered severity assessment with real-time causal analysis</p>
+            </div>
+
+            <!-- Main Content Tabs -->
+            <ul class="nav nav-tabs justify-content-center" id="mainTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="symptoms-tab" data-bs-toggle="tab" data-bs-target="#symptoms" type="button" role="tab">
+                        <i class="bi bi-clipboard-pulse"></i> 🦷 Symptoms Input
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="analysis-tab" data-bs-toggle="tab" data-bs-target="#analysis" type="button" role="tab">
+                        <i class="bi bi-graph-up"></i> 📊 Analysis
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="prevention-tab" data-bs-toggle="tab" data-bs-target="#prevention" type="button" role="tab">
+                        <i class="bi bi-shield-check"></i> 💡 Prevention & Cure
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="education-tab" data-bs-toggle="tab" data-bs-target="#education" type="button" role="tab">
+                        <i class="bi bi-book"></i> 🎓 Education
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="mainTabContent">
+                <!-- Symptoms Input Tab -->
+                <div class="tab-pane fade show active" id="symptoms" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h3 class="mb-4">Rate Your Symptoms (0-5 Scale)</h3>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-thermometer-half text-danger"></i>
+                                            <strong>Tooth Sensitivity</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="tooth_sensitivity" oninput="updateSymptom('tooth_sensitivity', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">None</small>
+                                            <small class="text-muted">Severe</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="tooth_sensitivity_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-egg-fried text-warning"></i>
+                                            <strong>Pain While Chewing</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="pain_while_chewing" oninput="updateSymptom('pain_while_chewing', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">None</small>
+                                            <small class="text-muted">Severe</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="pain_while_chewing_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-palette text-info"></i>
+                                            <strong>Visible Discoloration</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="visible_discoloration" oninput="updateSymptom('visible_discoloration', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">None</small>
+                                            <small class="text-muted">Severe</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="visible_discoloration_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-wind text-secondary"></i>
+                                            <strong>Bad Breath (Halitosis)</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="bad_breath" oninput="updateSymptom('bad_breath', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">None</small>
+                                            <small class="text-muted">Severe</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="bad_breath_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-droplet text-danger"></i>
+                                            <strong>Gum Swelling/Redness</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="gum_swelling" oninput="updateSymptom('gum_swelling', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">None</small>
+                                            <small class="text-muted">Severe</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="gum_swelling_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-archive text-warning"></i>
+                                            <strong>Food Getting Stuck</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="food_stuck" oninput="updateSymptom('food_stuck', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">Never</small>
+                                            <small class="text-muted">Always</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="food_stuck_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-clock text-info"></i>
+                                            <strong>Toothache Duration (Days)</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="toothache_duration" oninput="updateSymptom('toothache_duration', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">0 days</small>
+                                            <small class="text-muted">5+ days</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="toothache_duration_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-circle text-dark"></i>
+                                            <strong>Cavities/Holes Present</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="cavities_present" oninput="updateSymptom('cavities_present', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">None</small>
+                                            <small class="text-muted">Many</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="cavities_present_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-droplet-half text-danger"></i>
+                                            <strong>Gum Bleeding</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="gum_bleeding" oninput="updateSymptom('gum_bleeding', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">Never</small>
+                                            <small class="text-muted">Always</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="gum_bleeding_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <div class="symptom-card">
+                                        <label class="form-label">
+                                            <i class="bi bi-ear text-secondary"></i>
+                                            <strong>Jaw/Ear Pain</strong>
+                                        </label>
+                                        <input type="range" class="form-range slider-custom" min="0" max="5" value="0"
+                                               id="jaw_ear_pain" oninput="updateSymptom('jaw_ear_pain', this.value)">
+                                        <div class="d-flex justify-content-between">
+                                            <small class="text-muted">None</small>
+                                            <small class="text-muted">Severe</small>
+                                        </div>
+                                        <div class="mt-2">
+                                            <span class="badge bg-primary" id="jaw_ear_pain_value">0</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-12">
+                                    <div class="symptom-card">
+                                        <h5 class="text-center mb-3"><i class="bi bi-camera text-primary"></i> Image Upload</h5>
+                                        <p class="text-muted text-center mb-3">Upload a photo of your teeth for visual assessment</p>
+
+                                        <div class="upload-area" id="uploadArea">
+                                            <div class="upload-content">
+                                                <i class="bi bi-cloud-arrow-up fs-1 text-muted"></i>
+                                                <p class="mb-2">Drag and drop an image here</p>
+                                                <p class="text-muted small">or click to browse</p>
+                                                <input type="file" id="imageUpload" accept="image/*" style="display: none;">
+                                            </div>
+                                        </div>
+
+                                        <div id="imagePreview" class="image-preview" style="display: none;">
+                                            <img id="previewImg" src="" alt="Preview" class="preview-image">
+                                            <button type="button" class="btn btn-sm btn-outline-danger mt-2" onclick="removeImage()">
+                                                <i class="bi bi-trash"></i> Remove Image
+                                            </button>
+                                        </div>
+
+                                        <div class="alert alert-info mt-3 small">
+                                            <i class="bi bi-info-circle"></i>
+                                            <strong>Tip:</strong> For best results, upload clear images of your teeth from different angles.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="text-center mt-4">
+                                <button class="btn btn-analyze" onclick="analyzeSymptoms()">
+                                    <i class="bi bi-graph-up"></i> Analyze Symptoms
+                                </button>
+                                <div class="loading-spinner" id="loadingSpinner"></div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="symptom-card">
+                                <h5><i class="bi bi-speedometer2"></i> Current Severity</h5>
+                                <div class="severity-gauge">
+                                    <div class="severity-gauge">
+                                        <div class="severity-value" id="severityValue">0</div>
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <h6 id="severityLevel" class="text-muted">No symptoms selected</h6>
+                                    <p id="severityDescription" class="text-sm text-muted"></p>
+                                </div>
+                            </div>
+
+                            <div class="symptom-card">
+                                <h6><i class="bi bi-info-circle"></i> Instructions</h6>
+                                <p class="text-sm">
+                                    • Rate each symptom from 0 (none) to 5 (severe)<br>
+                                    • The system will analyze your symptoms in real-time<br>
+                                    • Check the Analysis tab for detailed results<br>
+                                    • Prevention & Cure tab provides personalized recommendations
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Analysis Tab -->
+                <div class="tab-pane fade" id="analysis" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h4><i class="bi bi-bar-chart"></i> Symptom Contribution Analysis</h4>
+                            <div class="chart-container">
+                                <canvas id="contributionChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h4><i class="bi bi-diagram-3"></i> Causal Impact Network</h4>
+                            <div id="causalNetwork" class="causal-network"></div>
+                        </div>
+                    </div>
+
+                    <div class="row mt-4">
+                        <div class="col-12">
+                            <div class="explanation-box">
+                                <h5><i class="bi bi-lightbulb"></i> AI Explanation</h5>
+                                <div id="aiExplanation">
+                                    <p class="text-muted">Enter your symptoms and click "Analyze Symptoms" to see detailed explanations.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Prevention & Cure Tab -->
+                <div class="tab-pane fade" id="prevention" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h4><i class="bi bi-graph-up"></i> Treatment Effectiveness</h4>
+                            <div class="chart-container">
+                                <canvas id="treatmentChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h4><i class="bi bi-clipboard-check"></i> Personalized Recommendations</h4>
+                            <div id="recommendationsList">
+                                <div class="recommendation-card">
+                                    <i class="bi bi-info-circle fs-4 mb-2"></i>
+                                    <h5>Analysis Required</h5>
+                                    <p>Please complete the symptoms input and click "Analyze Symptoms" to receive personalized recommendations.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Education Tab -->
+                <div class="tab-pane fade" id="education" role="tabpanel">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h4><i class="bi bi-book"></i> Dental Health Education</h4>
+
+                            <div class="accordion" id="educationAccordion">
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header">
+                                        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne">
+                                            <i class="bi bi-bacteria text-danger me-2"></i> What Causes Dental Caries?
+                                        </button>
+                                    </h2>
+                                    <div id="collapseOne" class="accordion-collapse collapse show" data-bs-parent="#educationAccordion">
+                                        <div class="accordion-body">
+                                            <p>Dental caries (cavities) are caused by a combination of factors:</p>
+                                            <ul>
+                                                <li><strong>Bacteria:</strong> Streptococcus mutans and other bacteria in plaque</li>
+                                                <li><strong>Sugars:</strong> Frequent consumption of sugary foods and drinks</li>
+                                                <li><strong>Poor Oral Hygiene:</strong> Inadequate brushing and flossing</li>
+                                                <li><strong>Dry Mouth:</strong> Reduced saliva flow decreases natural tooth protection</li>
+                                                <li><strong>Genetics:</strong> Some people are more susceptible due to tooth enamel structure</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header">
+                                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTwo">
+                                            <i class="bi bi-shield-check text-success me-2"></i> Prevention Strategies
+                                        </button>
+                                    </h2>
+                                    <div id="collapseTwo" class="accordion-collapse collapse" data-bs-parent="#educationAccordion">
+                                        <div class="accordion-body">
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <h6>Daily Habits</h6>
+                                                    <ul>
+                                                        <li>Brush twice daily with fluoride toothpaste</li>
+                                                        <li>Floss daily to remove plaque between teeth</li>
+                                                        <li>Use mouthwash to reduce bacteria</li>
+                                                        <li>Limit sugary snacks and drinks</li>
+                                                    </ul>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <h6>Professional Care</h6>
+                                                    <ul>
+                                                        <li>Regular dental checkups (every 6 months)</li>
+                                                        <li>Professional cleanings</li>
+                                                        <li>Fluoride treatments when needed</li>
+                                                        <li>Dental sealants for children</li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="accordion-item">
+                                    <h2 class="accordion-header">
+                                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree">
+                                            <i class="bi bi-thermometer-half text-warning me-2"></i> Understanding Symptoms
+                                        </button>
+                                    </h2>
+                                    <div id="collapseThree" class="accordion-collapse collapse" data-bs-parent="#educationAccordion">
+                                        <div class="accordion-body">
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <h6>Early Warning Signs</h6>
+                                                    <ul>
+                                                        <li><strong>Sensitivity:</strong> Pain when consuming hot/cold foods</li>
+                                                        <li><strong>Discoloration:</strong> White spots or dark stains on teeth</li>
+                                                        <li><strong>Bad Breath:</strong> Persistent despite oral hygiene</li>
+                                                    </ul>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <h6>Advanced Symptoms</h6>
+                                                    <ul>
+                                                        <li><strong>Pain:</strong> Spontaneous toothache or chewing pain</li>
+                                                        <li><strong>Swelling:</strong> Gum inflammation or abscess</li>
+                                                        <li><strong>Visible Damage:</strong> Holes or cracks in teeth</li>
+                                                    </ul>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="symptom-card">
+                                <h5><i class="bi bi-lightbulb"></i> Daily Tips</h5>
+                                <div class="daily-tips">
+                                    <div class="tip-item">
+                                        <i class="bi bi-brush text-primary"></i>
+                                        <div>
+                                            <strong>Brush Properly:</strong> Use circular motions for 2 minutes, twice daily.
+                                        </div>
+                                    </div>
+                                    <div class="tip-item">
+                                        <i class="bi bi-apple text-success"></i>
+                                        <div>
+                                            <strong>Healthy Diet:</strong> Choose crunchy fruits and vegetables over sugary snacks.
+                                        </div>
+                                    </div>
+                                    <div class="tip-item">
+                                        <i class="bi bi-droplet text-info"></i>
+                                        <div>
+                                            <strong>Stay Hydrated:</strong> Drink water throughout the day to maintain saliva flow.
+                                        </div>
+                                    </div>
+                                    <div class="tip-item">
+                                        <i class="bi bi-calendar-check text-warning"></i>
+                                        <div>
+                                            <strong>Regular Checkups:</strong> Visit your dentist every 6 months for preventive care.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="symptom-card">
+                                <h5><i class="bi bi-exclamation-triangle"></i> When to See a Dentist</h5>
+                                <div class="alert alert-warning">
+                                    <strong>Seek immediate care if you experience:</strong>
+                                    <ul class="mb-0 mt-2">
+                                        <li>Severe, persistent tooth pain</li>
+                                        <li>Swelling in the face or gums</li>
+                                        <li>Fever with dental pain</li>
+                                        <li>Bleeding that doesn't stop</li>
+                                        <li>Loose or chipped teeth</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Symptom values storage
+        const symptoms = {};
+
+        // Update symptom value
+        function updateSymptom(symptomName, value) {
+            symptoms[symptomName] = parseInt(value);
+            document.getElementById(symptomName + '_value').textContent = value;
+
+            // Update real-time severity gauge
+            updateSeverityGauge();
+        }
+
+        // Update severity gauge in real-time
+        function updateSeverityGauge() {
+            const totalSymptoms = Object.keys(symptoms).length;
+            if (totalSymptoms === 0) return;
+
+            const avgSeverity = Object.values(symptoms).reduce((sum, val) => sum + val, 0) / totalSymptoms;
+            const percentage = (avgSeverity / 5) * 100;
+
+            document.getElementById('severityValue').textContent = Math.round(percentage);
+
+            // Update color based on severity
+            const gauge = document.querySelector('.severity-gauge');
+            if (percentage < 30) {
+                gauge.style.background = 'conic-gradient(from 180deg, #28a745 0deg 60deg, #ffc107 60deg 120deg, #dc3545 120deg 180deg)';
+            } else if (percentage < 70) {
+                gauge.style.background = 'conic-gradient(from 180deg, #28a745 0deg 30deg, #ffc107 30deg 150deg, #dc3545 150deg 180deg)';
+            } else {
+                gauge.style.background = 'conic-gradient(from 180deg, #28a745 0deg 20deg, #ffc107 20deg 60deg, #dc3545 60deg 180deg)';
+            }
+        }
+
+        // Analyze symptoms
+        function analyzeSymptoms() {
+            // Show loading spinner
+            document.getElementById('loadingSpinner').style.display = 'block';
+
+            // Check if server is running
+            fetch('/test')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Server not responding');
+                    }
+                    return response.json();
+                })
+                .then(() => {
+                    // Server is running, proceed with analysis
+                    performSymptomAnalysis();
+                })
+                .catch(error => {
+                    document.getElementById('loadingSpinner').style.display = 'none';
+                    alert('Flask server is not running. Please start the server first by running "python app.py" in the terminal.');
+                    console.error('Server check failed:', error);
+                });
+        }
+
+        // Perform the actual symptom analysis
+        function performSymptomAnalysis() {
+            // Prepare data for API call
+            const symptomData = {};
+            Object.keys(symptoms).forEach(key => {
+                symptomData[key] = symptoms[key];
+            });
+
+            console.log('Sending symptoms data:', symptomData);
+
+            // Make API call
+            fetch('/predict', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ symptoms: symptomData })
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Received data:', data);
+                // Hide loading spinner
+                document.getElementById('loadingSpinner').style.display = 'none';
+
+                // Update Analysis tab
+                updateAnalysisTab(data);
+
+                // Update Prevention tab
+                updatePreventionTab(data);
+
+                // Switch to Analysis tab
+                const analysisTab = new bootstrap.Tab(document.getElementById('analysis-tab'));
+                analysisTab.show();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                document.getElementById('loadingSpinner').style.display = 'none';
+
+                // Show more detailed error message
+                const errorMessage = `Error analyzing symptoms: ${error.message}. Please check if the Flask server is running on http://localhost:5000`;
+                alert(errorMessage);
+
+                // Also log to console for debugging
+                console.error('Full error details:', error);
+            });
+        }
+
+        // Update Analysis tab with results
+        function updateAnalysisTab(data) {
+            console.log('Updating analysis tab with data:', data);
+
+            // Check if we're on the analysis tab and elements exist
+            if (document.getElementById('contributionChart') && document.getElementById('causalNetwork')) {
+                // Update symptom contribution chart
+                updateContributionChart(data.explanations);
+
+                // Update causal network
+                updateCausalNetwork(data.causal_impact);
+
+                // Update AI explanation
+                updateAIExplanation(data);
+            } else {
+                console.warn('Analysis tab elements not found, retrying...');
+                setTimeout(() => updateAnalysisTab(data), 100);
+            }
+        }
+
+        // Update symptom contribution chart
+        function updateContributionChart(explanations) {
+            const ctx = document.getElementById('contributionChart');
+            if (!ctx) {
+                console.error('Contribution chart canvas not found');
+                return;
+            }
+
+            try {
+                // Destroy existing chart if it exists and is a proper Chart instance
+                if (window.contributionChart && typeof window.contributionChart.destroy === 'function') {
+                    window.contributionChart.destroy();
+                }
+
+                // Create new chart
+                const chartCtx = ctx.getContext('2d');
+                if (!chartCtx) {
+                    console.error('Could not get 2D context for contribution chart');
+                    return;
+                }
+
+                window.contributionChart = new Chart(chartCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: explanations.map(exp => exp.symptom),
+                        datasets: [{
+                            label: 'Contribution to Severity',
+                            data: explanations.map(exp => exp.contribution),
+                            backgroundColor: explanations.map(exp => {
+                                switch(exp.impact) {
+                                    case 'high': return 'rgba(220, 53, 69, 0.8)';
+                                    case 'medium': return 'rgba(255, 193, 7, 0.8)';
+                                    default: return 'rgba(40, 167, 69, 0.8)';
+                                }
+                            }),
+                            borderColor: explanations.map(exp => {
+                                switch(exp.impact) {
+                                    case 'high': return 'rgba(220, 53, 69, 1)';
+                                    case 'medium': return 'rgba(255, 193, 7, 1)';
+                                    default: return 'rgba(40, 167, 69, 1)';
+                                }
+                            }),
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Contribution Score'
+                                }
+                            }
+                        },
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: 'Symptom Contribution to Dental Caries Severity'
+                            }
+                        }
+                    }
+                });
+
+                console.log('Contribution chart updated successfully');
+            } catch (error) {
+                console.error('Error creating contribution chart:', error);
+            }
+        }
+
+        // Update causal network visualization
+        function updateCausalNetwork(causalData) {
+            const container = document.getElementById('causalNetwork');
+            if (!container) {
+                console.error('Causal network container not found');
+                return;
+            }
+
+            try {
+                // Create nodes and edges for vis.js
+                const nodes = new vis.DataSet(causalData.nodes);
+                const edges = new vis.DataSet(causalData.edges);
+
+                // Create network
+                const networkData = {
+                    nodes: nodes,
+                    edges: edges
+                };
+
+                const options = {
+                    nodes: {
+                        shape: 'dot',
+                        size: 20,
+                        font: {
+                            size: 14,
+                            color: '#333'
+                        },
+                        borderWidth: 2
+                    },
+                    edges: {
+                        width: 2,
+                        color: { color: '#848484' },
+                        smooth: {
+                            type: 'continuous'
+                        }
+                    },
+                    groups: {
+                        cause: {
+                            color: { background: '#ff6b6b', border: '#ff5252' },
+                            shape: 'box'
+                        },
+                        symptom: {
+                            color: { background: '#4ecdc4', border: '#26a69a' },
+                            shape: 'ellipse'
+                        }
+                    },
+                    physics: {
+                        stabilization: false,
+                        barnesHut: {
+                            gravitationalConstant: -2000,
+                            centralGravity: 0.3,
+                            springLength: 95,
+                            springConstant: 0.04,
+                            damping: 0.09,
+                            avoidOverlap: 0
+                        }
+                    }
+                };
+
+                // Destroy existing network if it exists
+                if (window.causalNetwork && typeof window.causalNetwork.destroy === 'function') {
+                    window.causalNetwork.destroy();
+                }
+
+                window.causalNetwork = new vis.Network(container, networkData, options);
+                console.log('Causal network updated successfully');
+            } catch (error) {
+                console.error('Error creating causal network:', error);
+            }
+        }
+
+        // Update AI explanation
+        function updateAIExplanation(data) {
+            const explanationDiv = document.getElementById('aiExplanation');
+
+            let explanationHtml = `
+                <div class="alert alert-info">
+                    <h6><i class="bi bi-robot"></i> AI Analysis Summary</h6>
+                    <p><strong>Severity Score:</strong> ${Math.round(data.severity_score)}/100 (${data.severity_level.toUpperCase()})</p>
+                    <p><strong>Key Findings:</strong> ${data.severity_level === 'mild' ? 'Early signs detected' : data.severity_level === 'moderate' ? 'Moderate progression observed' : 'Advanced condition requires immediate attention'}</p>
+                </div>
+            `;
+
+            // Add top contributing symptoms
+            if (data.explanations.length > 0) {
+                explanationHtml += '<h6>Top Contributing Factors:</h6><ul>';
+                data.explanations.slice(0, 3).forEach(exp => {
+                    explanationHtml += `<li><strong>${exp.symptom}:</strong> ${exp.description}</li>`;
+                });
+                explanationHtml += '</ul>';
+            }
+
+            explanationDiv.innerHTML = explanationHtml;
+        }
+
+        // Update Prevention & Cure tab
+        function updatePreventionTab(data) {
+            // Update treatment effectiveness chart
+            updateTreatmentChart(data.cure_effectiveness);
+
+            // Update recommendations
+            updateRecommendations(data.recommendations, data.severity_level);
+        }
+
+        // Update treatment effectiveness chart
+        function updateTreatmentChart(effectivenessData) {
+            const ctx = document.getElementById('treatmentChart');
+            if (!ctx) {
+                console.error('Treatment chart canvas not found');
+                return;
+            }
+
+            try {
+                // Destroy existing chart if it exists and is a proper Chart instance
+                if (window.treatmentChart && typeof window.treatmentChart.destroy === 'function') {
+                    window.treatmentChart.destroy();
+                }
+
+                // Create new chart
+                const chartCtx = ctx.getContext('2d');
+                if (!chartCtx) {
+                    console.error('Could not get 2D context for treatment chart');
+                    return;
+                }
+
+                window.treatmentChart = new Chart(chartCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: effectivenessData.map(item => item.intervention),
+                        datasets: [{
+                            data: effectivenessData.map(item => item.effectiveness),
+                            backgroundColor: [
+                                'rgba(255, 99, 132, 0.8)',
+                                'rgba(54, 162, 235, 0.8)',
+                                'rgba(255, 205, 86, 0.8)',
+                                'rgba(75, 192, 192, 0.8)',
+                                'rgba(153, 102, 255, 0.8)'
+                            ],
+                            borderColor: [
+                                'rgba(255, 99, 132, 1)',
+                                'rgba(54, 162, 235, 1)',
+                                'rgba(255, 205, 86, 1)',
+                                'rgba(75, 192, 192, 1)',
+                                'rgba(153, 102, 255, 1)'
+                            ],
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: 'Treatment Effectiveness for Your Symptoms'
+                            },
+                            legend: {
+                                position: 'bottom'
+                            }
+                        }
+                    }
+                });
+
+                console.log('Treatment chart updated successfully');
+            } catch (error) {
+                console.error('Error creating treatment chart:', error);
+            }
+        }
+
+        // Update recommendations
+        function updateRecommendations(recommendations, severityLevel) {
+            const recommendationsDiv = document.getElementById('recommendationsList');
+
+            let html = '';
+
+            // Severity level card
+            const severityColors = {
+                'mild': 'success',
+                'moderate': 'warning',
+                'severe': 'danger'
+            };
+
+            html += `
+                <div class="alert alert-${severityColors[severityLevel]} mb-4">
+                    <h5><i class="bi bi-exclamation-triangle"></i> Severity Level: ${severityLevel.toUpperCase()}</h5>
+                    <p>Your condition requires ${severityLevel === 'mild' ? 'preventive care' : severityLevel === 'moderate' ? 'active treatment' : 'immediate professional intervention'}.</p>
+                </div>
+            `;
+
+            // Individual recommendations
+            recommendations.forEach((rec, index) => {
+                const icons = ['bi-tooth', 'bi-brush', 'bi-hospital', 'bi-capsule'];
+                const icon = icons[index % icons.length];
+
+                html += `
+                    <div class="recommendation-card">
+                        <i class="bi ${icon} fs-4 mb-2"></i>
+                        <h6>Recommendation ${index + 1}</h6>
+                        <p>${rec}</p>
+                    </div>
+                `;
+            });
+
+            recommendationsDiv.innerHTML = html;
+        }
+
+        // Image upload functionality (dummy feature)
+        document.addEventListener('DOMContentLoaded', function() {
+            const uploadArea = document.getElementById('uploadArea');
+            const imageUpload = document.getElementById('imageUpload');
+            const imagePreview = document.getElementById('imagePreview');
+            const previewImg = document.getElementById('previewImg');
+
+            // Click to upload
+            uploadArea.addEventListener('click', function() {
+                imageUpload.click();
+            });
+
+            // File input change
+            imageUpload.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    handleImageUpload(file);
+                }
+            });
+
+            // Drag and drop functionality
+            uploadArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    const file = files[0];
+                    if (file.type.startsWith('image/')) {
+                        handleImageUpload(file);
+                    } else {
+                        alert('Please upload an image file.');
+                    }
+                }
+            });
+        });
+
+        // Handle image upload (dummy functionality)
+        function handleImageUpload(file) {
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                // Show preview
+                previewImg.src = e.target.result;
+                document.getElementById('uploadArea').style.display = 'none';
+                imagePreview.style.display = 'block';
+
+                // Show success message (dummy)
+                console.log('Image uploaded (demo):', file.name);
+                console.log('Note: This is just a demo - no actual image processing is performed');
+            };
+
+            reader.readAsDataURL(file);
+        }
+
+        // Remove uploaded image
+        function removeImage() {
+            document.getElementById('uploadArea').style.display = 'block';
+            document.getElementById('imagePreview').style.display = 'none';
+            document.getElementById('imageUpload').value = '';
+
+            console.log('Image removed (demo)');
+        }
+    </script>
+</body>
+</html>
